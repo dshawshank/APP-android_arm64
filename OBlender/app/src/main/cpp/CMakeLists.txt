@@ -21,6 +21,53 @@ set(CMAKE_CXX_STANDARD_REQUIRED OFF)
 # Do not enable compiler specific language extensions.
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# BLENDER_ROOT_DIR: Root directory of the Blender source tree.
+if (DEFINED ENV{BLENDER_ROOT_DIR})
+  set(BLENDER_ROOT_DIR_DEFAULT "$ENV{BLENDER_ROOT_DIR}")
+else ()
+  set(BLENDER_ROOT_DIR_DEFAULT "D:/FreeProjects/Blender/Blender")
+endif ()
+option(BLENDER_ROOT_DIR "Root directory of the Blender source tree" "${BLENDER_ROOT_DIR_DEFAULT}")
+
+# BLENDER_LIB_DIR: Directory containing prebuilt third-party libraries (boost, OpenVDB, Tbb, ...).
+if (DEFINED ENV{BLENDER_LIB_DIR})
+  set(BLENDER_LIB_DIR_DEFAULT "$ENV{BLENDER_LIB_DIR}")
+else ()
+  set(BLENDER_LIB_DIR_DEFAULT "${BLENDER_ROOT_DIR}/lib-android_arm64")
+endif ()
+option(BLENDER_LIB_DIR "Directory containing prebuilt third-party libraries" "${BLENDER_LIB_DIR_DEFAULT}")
+
+# BLENDER_UTILITIES_DIR: Directory containing the Android utilities build tree.
+if (DEFINED ENV{BLENDER_UTILITIES_DIR})
+  set(BLENDER_UTILITIES_DIR_DEFAULT "$ENV{BLENDER_UTILITIES_DIR}")
+else ()
+  set(BLENDER_UTILITIES_DIR_DEFAULT "${BLENDER_ROOT_DIR}/Utilities-android_arm64")
+endif ()
+option(BLENDER_UTILITIES_DIR "Directory containing the Android utilities build tree" "${BLENDER_UTILITIES_DIR_DEFAULT}")
+
+# BLENDER_BUILD_DIR: CMake build directory of the MakeBlender module.
+if (DEFINED ENV{BLENDER_BUILD_DIR})
+  set(BLENDER_BUILD_DIR_DEFAULT "$ENV{BLENDER_BUILD_DIR}")
+else ()
+  set(BLENDER_BUILD_DIR_DEFAULT "${BLENDER_UTILITIES_DIR}/MakeBlender/app/.cxx/cmake")
+endif ()
+option(BLENDER_BUILD_DIR "CMake build directory of the MakeBlender module" "${BLENDER_BUILD_DIR_DEFAULT}")
+
+# BLENDER_LOW_MEMORY: Optimize Blender for low-end Android phones.
+# When ON: disables heavy modules (Cycles, USD, OpenVDB, OpenImageDenoise, Embree),
+# uses -Os size optimization, reduces memory footprint.
+option(BLENDER_LOW_MEMORY "Optimize Blender for low-end Android phones" OFF)
+
+if (BLENDER_LOW_MEMORY)
+  message(STATUS "Building Blender for LOW-END devices (memory-optimized)")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Os -DBLENDER_LOW_MEMORY=1")
+  set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS}   -Os -DBLENDER_LOW_MEMORY=1")
+else ()
+  message(STATUS "Building Blender for standard devices")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -DNDEBUG")
+  set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS}   -O2 -DNDEBUG")
+endif ()
+
 add_definitions(-DWITH_PYTHON)
 add_definitions(-DWITH_OPENEXR)
 add_definitions(-DWITH_FLUID)
@@ -44,6 +91,22 @@ add_definitions(-DWITH_BUILDINFO_HEADER)
 add_definitions(-DWITH_USD)
 add_definitions(-DWITH_LIBMV)
 add_definitions(-DWITH_FFMPEG)
+
+# Low-end: disable heavy modules that consume lots of RAM and storage
+if (BLENDER_LOW_MEMORY)
+  # Undefine heavy modules for low-end phones
+  add_definitions(-UWITH_CYCLES)
+  add_definitions(-UWITH_USD)
+  add_definitions(-UWITH_OPENVDB)
+  add_definitions(-UWITH_OPENVDB_BLOSC)
+  add_definitions(-UWITH_OPENIMAGEDENOISE)
+  add_definitions(-UWITH_ALEMBIC)
+  add_definitions(-UWITH_FLUID)
+  add_definitions(-UWITH_FREESTYLE)
+  add_definitions(-UWITH_XR_OPENXR)
+  add_definitions(-UWITH_LIBMV)
+endif ()
+
 add_library( # Sets the name of the library.
         blender
 
@@ -57,7 +120,6 @@ add_library( # Sets the name of the library.
         creator/creator_signals.cc
         android_native_app_glue.cc
         native-lib.cpp
-        java_godot_lib_jni.cpp
         )
 
 # Searches for a specified prebuilt library and stores the path as a
@@ -66,15 +128,15 @@ add_library( # Sets the name of the library.
 # you want to add. CMake verifies that the library exists before
 # completing its build.
 
-set(blenderLibDir    D:/FreeProjects/Blender/Blender/Blender-android_arm64/)
-set(blenderLibLibDirRelease D:/FreeProjects/Blender/Blender/Utilities-android_arm64/MakeBlender/app/.cxx/cmake/release/arm64-v8a/lib/)
-set(blenderLibLibDirDebug D:/FreeProjects/Blender/Blender/Utilities-android_arm64/MakeBlender/app/.cxx/cmake/debug/arm64-v8a/lib/)
+set(blenderLibDir    ${BLENDER_ROOT_DIR}/Blender-android_arm64/)
+set(blenderLibLibDirRelease ${BLENDER_BUILD_DIR}/release/arm64-v8a/lib/)
+set(blenderLibLibDirDebug ${BLENDER_BUILD_DIR}/debug/arm64-v8a/lib/)
 
 target_include_directories(blender PUBLIC
-        D:/FreeProjects/Blender/Blender/lib-android_arm64/boost/boost_1_71_0/
-        D:/FreeProjects/Blender/Blender/lib-android_arm64/OpenVDB/include/
-        D:/FreeProjects/Blender/Blender/lib-android_arm64/Tbb/include/tbb-master/include/
-        D:/FreeProjects/Blender/Blender/Utilities-android_arm64/MakeBlender/app/.cxx/cmake/release/arm64-v8a/source/creator/
+        ${BLENDER_LIB_DIR}/boost/boost_1_71_0/
+        ${BLENDER_LIB_DIR}/OpenVDB/include/
+        ${BLENDER_LIB_DIR}/Tbb/include/tbb-master/include/
+        ${BLENDER_BUILD_DIR}/release/arm64-v8a/source/creator/
         ${blenderLibDir}/intern/
         ${blenderLibDir}/intern/clog/
         ${blenderLibDir}/intern/ghost/
@@ -264,6 +326,37 @@ SET(BlenderLibNames
 set(BlenderLibs
         ${BlenderLibNames}
         )
+
+# Low-end: remove heavy static Blender libraries (Cycles, USD, etc.)
+if (BLENDER_LOW_MEMORY)
+  set(BLENDER_STATIC_LOW_END_EXCLUDE
+      bf_intern_cycles
+      cycles_bvh cycles_scene cycles_integrator cycles_session cycles_device cycles_graph cycles_kernel cycles_util cycles_subd
+      bf_usd
+      bf_intern_openvdb
+      bf_intern_opencolorio
+      extern_quadriflow extern_mantaflow extern_ceres
+      bf_intern_mantaflow bf_intern_quadriflow
+      audaspace audaspace-py bf_intern_audaspace
+      )
+  set(BlenderLibs_low_end_filtered "")
+  foreach (blenderLib ${BlenderLibs})
+    set(should_exclude FALSE)
+    foreach (excluded ${BLENDER_STATIC_LOW_END_EXCLUDE})
+      IF (blenderLib STREQUAL excluded)
+        set(should_exclude TRUE)
+        break ()
+      ENDIF ()
+    endforeach ()
+    if (NOT should_exclude)
+      set(BlenderLibs_low_end_filtered "${BlenderLibs_low_end_filtered} ${blenderLib}")
+    endif ()
+  endforeach ()
+  set(BlenderLibs ${BlenderLibs_low_end_filtered})
+  set(BlenderLibNames ${BlenderLibs_low_end_filtered})
+  message(STATUS "Low-end build: excluded ${BLENDER_STATIC_LOW_END_EXCLUDE} static libraries")
+endif ()
+
 foreach (blenderLib ${BlenderLibs})
     add_library(${blenderLib} STATIC IMPORTED)
     set_target_properties(${blenderLib} PROPERTIES IMPORTED_LOCATION
@@ -385,6 +478,36 @@ set(ExternLibs
         openpgl
         boostpython
         )
+
+# Low-end: remove heavy shared libraries that consume RAM and APK space
+if (BLENDER_LOW_MEMORY)
+  set(EXTERN_LIBS_LOW_END_EXCLUDE
+      OpenImageDenoise
+      OpenImageDenoise_device_cpu
+      OpenImageDenoise_core
+      usd_ar usd_arch usd_cameraUtil usd_geomUtil usd_gf usd_hd usd_hdar usd_hdGp usd_hdsi usd_hf usd_hgi usd_hio usd_js usd_kind usd_ndr usd_pcp usd_plug usd_pxOsd usd_sdf usd_sdr usd_tf usd_trace usd_usd usd_usdGeom usd_usdHydra usd_usdImaging usd_usdLux usd_usdMedia usd_usdPhysics usd_usdProc usd_usdProcImaging usd_usdRender usd_usdRi usd_usdRiImaging usd_usdShade usd_usdSkel usd_usdSkelImaging usd_usdUI usd_usdUtils usd_usdVol usd_usdVolImaging usd_vt usd_work sdrGlslfx usdShaders
+      Alembic
+      openvdb
+      dnnl
+      embree4
+      )
+  set(ExternLibs_low_end_filtered "")
+  foreach (externLib ${ExternLibs})
+    set(should_exclude FALSE)
+    foreach (excluded ${EXTERN_LIBS_LOW_END_EXCLUDE})
+      IF (externLib STREQUAL excluded)
+        set(should_exclude TRUE)
+        break ()
+      ENDIF ()
+    endforeach ()
+    if (NOT should_exclude)
+      set(ExternLibs_low_end_filtered "${ExternLibs_low_end_filtered} ${externLib}")
+    endif ()
+  endforeach ()
+  set(ExternLibs ${ExternLibs_low_end_filtered})
+  message(STATUS "Low-end build: excluded ${EXTERN_LIBS_LOW_END_EXCLUDE} shared libraries")
+endif ()
+
 foreach (externLib ${ExternLibs})
     add_library(${externLib} SHARED IMPORTED)
     set_target_properties(${externLib} PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/lib${externLib}.so)
@@ -413,8 +536,8 @@ target_link_libraries( # Specifies the target library.
         EGL
         android
         jnigraphics
-        D:/FreeProjects/Blender/Blender/lib-android_arm64/JPEG/lib/libjpeg.a
-        D:/FreeProjects/Blender/Blender/lib-android_arm64/PugiXML/lib/libpugixml.a
-        D:/FreeProjects/Blender/Blender/lib-android_arm64/Epoxy/lib/libepoxy.a
+        ${BLENDER_LIB_DIR}/JPEG/lib/libjpeg.a
+        ${BLENDER_LIB_DIR}/PugiXML/lib/libpugixml.a
+        ${BLENDER_LIB_DIR}/Epoxy/lib/libepoxy.a
         ${log-lib}
         )

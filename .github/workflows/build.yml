@@ -1,0 +1,199 @@
+name: Build OBlender for Android (Low-End Optimized)
+
+on:
+  push:
+    branches: [ main, kilo/** ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: 'Build variant'
+        required: true
+        default: 'low-end'
+        type: choice
+        options:
+          - low-end
+          - mid-end
+          - high-end
+          - all
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate no hardcoded Windows paths
+        run: |
+          if grep -rn "D:/FreeProjects" OBlender/app/src/main/cpp/CMakeLists.txt; then
+            echo "::error::Hardcoded D:/FreeProjects paths found in CMakeLists.txt"
+            exit 1
+          fi
+          echo "OK: No hardcoded Windows paths"
+
+      - name: Validate no Godot engine references
+        run: |
+          if grep -rni "godotengine\|org_godotengine\|java_godot_lib_jni" OBlender/app/src; then
+            echo "::error::Godot engine references found in source"
+            exit 1
+          fi
+          echo "OK: No Godot engine references"
+
+      - name: Validate no unbounded strcat in native C++
+        run: |
+          if grep -rn "strcat(" OBlender/app/src/main/cpp/native-lib.cpp; then
+            echo "::error::Unbounded strcat found in native-lib.cpp"
+            exit 1
+          fi
+          echo "OK: No unbounded strcat"
+
+  build-low-end:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+        include:
+          - abi: arm64-v8a
+            device_tier: low-end-64bit
+            cxx_flags: "-O2 -march=armv8-a -DNDEBUG -DBLENDER_LOW_MEMORY=1"
+          - abi: armeabi-v7a
+            device_tier: low-end-32bit
+            cxx_flags: "-O2 -march=armv7-a -mfpu=neon -mfloat-abi=softfp -DNDEBUG -DBLENDER_LOW_MEMORY=1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK + NDK
+        uses: android-actions/setup-android@v3
+        with:
+          sdk-version: 30
+          build-tools-version: 30.0.3
+          ndk-version: 21.4.7075529
+
+      - name: Make gradlew executable
+        run: chmod +x OBlender/gradlew
+
+      - name: Configure low-end CMake variables
+        run: |
+          echo "BLENDER_ROOT_DIR=${{ secrets.BLENDER_ROOT_DIR || '/opt/blender-android' }}" >> $GITHUB_ENV
+          echo "BLENDER_LIB_DIR=${{ secrets.BLENDER_LIB_DIR || '${{ env.BLENDER_ROOT_DIR }}/lib-android_arm64' }}" >> $GITHUB_ENV
+          echo "BLENDER_BUILD_DIR=${{ secrets.BLENDER_BUILD_DIR || '${{ env.BLENDER_ROOT_DIR }}/Utilities-android_arm64/MakeBlender/app/.cxx/cmake' }}" >> $GITHUB_ENV
+
+      - name: Assemble low-end Debug APK (${{ matrix.abi }})
+        working-directory: OBlender
+        run: ./gradlew :app:assembleDebug \
+          -Pandroid.ndkPath=${{ env.ANDROID_NDK_PATH }} \
+          -DBLENDER_ROOT_DIR="${{ env.BLENDER_ROOT_DIR }}" \
+          -DBLENDER_LIB_DIR="${{ env.BLENDER_LIB_DIR }}" \
+          -DBLENDER_BUILD_DIR="${{ env.BLENDER_BUILD_DIR }}" \
+          -PabiFilter=${{ matrix.abi }} \
+          --no-daemon \
+          -x :app:lint
+
+      - name: Upload low-end APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oblender-low-end-${{ matrix.device_tier }}
+          path: OBlender/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+  build-mid-end:
+    if: github.event.inputs.build_variant == 'mid-end' || github.event.inputs.build_variant == 'all'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK + NDK
+        uses: android-actions/setup-android@v3
+        with:
+          sdk-version: 30
+          build-tools-version: 30.0.3
+          ndk-version: 21.4.7075529
+
+      - name: Make gradlew executable
+        run: chmod +x OBlender/gradlew
+
+      - name: Assemble mid-end Release APK
+        working-directory: OBlender
+        run: ./gradlew :app:assembleRelease \
+          -Pandroid.ndkPath=${{ env.ANDROID_NDK_PATH }} \
+          --no-daemon \
+          -x :app:lint
+
+      - name: Upload mid-end APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oblender-mid-end-arm64
+          path: OBlender/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+
+  build-high-end:
+    if: github.event.inputs.build_variant == 'high-end' || github.event.inputs.build_variant == 'all'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK + NDK
+        uses: android-actions/setup-android@v3
+        with:
+          sdk-version: 30
+          build-tools-version: 30.0.3
+          ndk-version: 21.4.7075529
+
+      - name: Make gradlew executable
+        run: chmod +x OBlender/gradlew
+
+      - name: Assemble high-end Release APK
+        working-directory: OBlender
+        run: ./gradlew :app:assembleRelease \
+          -Pandroid.ndkPath=${{ env.ANDROID_NDK_PATH }} \
+          --no-daemon \
+          -x :app:lint
+
+      - name: Upload high-end APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oblender-high-end-arm64
+          path: OBlender/app/build/outputs/apk/release/*.apk
+          retention-days: 7

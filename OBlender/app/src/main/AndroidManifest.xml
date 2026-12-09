@@ -6,28 +6,30 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.type.pc" android:required="false" />
 
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Low-end: only request essential permissions -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET"/>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:hasCode="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:screenOrientation="landscape"
-        android:supportsRtl="true"
-        android:requestLegacyExternalStorage="true"
+        android:supportsRtl="false"
+        android:largeHeap="true"
+        android:hardwareAccelerated="true"
+        android:preserveFontScale="false"
         android:theme="@style/Theme.OBlender">
         <activity
             android:name=".OBLNativeActivity"
             android:screenOrientation="landscape"
-            android:resizeableActivity="true"
+            android:resizeableActivity="false"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
-            android:windowSoftInputMode="adjustNothing">
+            android:windowSoftInputMode="adjustNothing"
+            android:launchMode="singleTop">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="blender" />
@@ -36,8 +38,10 @@
             android:name=".StartupActivity"
             android:theme="@style/Theme.OBlender.Fullscreen"
             android:screenOrientation="landscape"
+            android:resizeableActivity="false"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
-            android:windowSoftInputMode="adjustNothing">
+            android:windowSoftInputMode="adjustNothing"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

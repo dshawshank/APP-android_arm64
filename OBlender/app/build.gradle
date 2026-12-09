@@ -6,39 +6,98 @@ android {
     compileSdkVersion 30
     buildToolsVersion '30.0.3'
 
+    // Low-end phone optimizations: vector drawables, smaller default config
     defaultConfig {
         applicationId "com.epai.oblender"
         minSdkVersion 28
         targetSdkVersion 30
-        versionCode 2
-        versionName "0.0.3"
+        versionCode 3
+        versionName "0.0.4-low-end"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // Large heap for low-end devices that run Blender natively
+        largeHeap true
+
+        // Vector drawables for smaller APK on older devices
+        vectorDrawables.useSupportLibrary = true
+
         externalNativeBuild {
             cmake {
-                abiFilters "arm64-v8a"
+                abiFilters "arm64-v8a", "armeabi-v7a"
+            }
+        }
+    }
+
+    // Build variants: low-end, mid-end, high-end
+    productFlavors {
+        lowEnd {
+            dimension "deviceTier"
+            versionNameSuffix "-low"
+            buildConfigField "boolean", "BLENDER_LOW_MEMORY", "true"
+            buildConfigField "int", "BLENDER_DEVICE_TIER", "0"
+            externalNativeBuild {
+                cmake {
+                    arguments "-DBLENDER_LOW_MEMORY=1",
+                              "-DCMAKE_CXX_FLAGS=-O2 -DNDEBUG -DBLENDER_LOW_MEMORY=1",
+                              "-DCMAKE_C_FLAGS=-O2 -DNDEBUG -DBLENDER_LOW_MEMORY=1"
+                }
+            }
+        }
+        midEnd {
+            dimension "deviceTier"
+            versionNameSuffix "-mid"
+            buildConfigField "boolean", "BLENDER_LOW_MEMORY", "false"
+            buildConfigField "int", "BLENDER_DEVICE_TIER", "1"
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_BUILD_TYPE=Release"
+                }
+            }
+        }
+        highEnd {
+            dimension "deviceTier"
+            versionNameSuffix "-high"
+            buildConfigField "boolean", "BLENDER_LOW_MEMORY", "false"
+            buildConfigField "int", "BLENDER_DEVICE_TIER", "2"
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_BUILD_TYPE=Release"
+                }
             }
         }
     }
 
     buildTypes {
-        release {
+        debug {
             minifyEnabled false
+            shrinkResources false
+            debuggable true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+
     externalNativeBuild {
         cmake {
             path "src/main/cpp/CMakeLists.txt"
             version "3.10.2"
         }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+
     ndkVersion '21.4.7075529'
-	packagingOptions {
+
+    packagingOptions {
         pickFirst 'lib/arm64-v8a/libboostiostreams.so'
         pickFirst 'lib/arm64-v8a/libboostlocale.so'
         pickFirst 'lib/arm64-v8a/libcpython.so'
@@ -60,8 +119,6 @@ android {
         pickFirst 'lib/arm64-v8a/libsqlite.so'
         pickFirst 'lib/arm64-v8a/libzip.so'
         pickFirst 'lib/arm64-v8a/libzstd.so'
-        pickFirst 'lib/arm64-v8a/libOpenImageIO.so'
-        pickFirst 'lib/arm64-v8a/libOpenImageIO_Util.so'
         pickFirst 'lib/arm64-v8a/libGeneratedSaxParser.so'
         pickFirst 'lib/arm64-v8a/libxml.so'
         pickFirst 'lib/arm64-v8a/libOpenCOLLADASaxFrameworkLoader.so'
@@ -147,18 +204,28 @@ android {
         pickFirst 'lib/arm64-v8a/libopenpgl.so'
         pickFirst 'lib/arm64-v8a/libboostpython.so'
     }
-    ndkVersion '21.4.7075529'
-    android.applicationVariants.all {
-        variant ->
-            variant.outputs.all {
-                //在这里修改apk文件名
-                outputFileName = "blender on Android v${variant.versionName}.apk"
-            }
+
+    // APK splits per ABI — low-end phones get smaller architecture-specific APKs
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a'
+            universalApk false
+        }
+    }
+
+    android.applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            def tier = variant.flavorName
+            def buildType = variant.buildType.name
+            def abi = output.filters.find { it.type == OutputFile.ABI_FILTER }?.value ?: 'universal'
+            outputFileName = "blender_android_${tier}_${buildType}_${abi}_v${variant.versionName}.apk"
+        }
     }
 }
 
 dependencies {
-
     implementation 'androidx.appcompat:appcompat:1.3.1'
     implementation 'com.google.android.material:material:1.1.0'
     implementation 'androidx.constraintlayout:constraintlayout:1.1.3'

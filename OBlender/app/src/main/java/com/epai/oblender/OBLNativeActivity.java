@@ -3,7 +3,6 @@ package com.epai.oblender;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.FragmentTransaction;
-import android.app.NativeActivity;
 import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
@@ -32,10 +31,10 @@ import android.content.Intent;
 import androidx.core.app.ActivityCompat;
 import android.os.Environment;
 import android.provider.Settings;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import android.content.Context;
 
@@ -46,8 +45,6 @@ import androidx.fragment.app.Fragment;
 
 import com.epai.oblfiles.InstallOBLFiles;
 import com.epai.oblender.WindowGLSurfaceView.WindowGLSurfaceViewListener;
-import com.epai.oblender.input.GodotEditText;
-import com.epai.oblender.input.GodotInputHandler;
 
 import org.xmlpull.v1.XmlPullParser;
 
@@ -62,8 +59,8 @@ import android.content.ClipData;
 
 import org.libsdl.app.SDLActivity;
 
-public class OBLNativeActivity extends NativeActivity
-        implements WindowGLSurfaceViewListener,GodotRenderView {
+public class OBLNativeActivity extends AppCompatActivity
+        implements WindowGLSurfaceViewListener {
     private final String TAG="OBLNativeActivity";
     static {
         System.loadLibrary("blender");
@@ -294,8 +291,6 @@ public class OBLNativeActivity extends NativeActivity
 
         hideToolbar();
 
-        initialEditText();
-
         // Example of a call to a native method
 
         AssetManager assetManager=getAssets();
@@ -362,93 +357,7 @@ public class OBLNativeActivity extends NativeActivity
         super.onStart();
     }
 
-    private GodotEditText mGodotEditText=null ;
-    private GodotInputHandler inputHandler=null;
-
-    private void initialEditText(){
-        if (mGodotEditText==null){
-            inputHandler = new GodotInputHandler(this);
-
-            mGodotEditText=new GodotEditText(OBLNativeActivity.this);
-
-            ViewGroup.LayoutParams layoutParams=new LayoutParams();
-            layoutParams.height=200;
-            layoutParams.width=500;
-            mGodotEditText.setLayoutParams(layoutParams);
-            mGodotEditText.setBackgroundColor(Color.TRANSPARENT);
-            mGodotEditText.setTextColor(Color.valueOf(0.0f,0.0f,1.0f).toArgb());
-
-            LayoutParams lp = new LayoutParams();
-            lp.gravity = Gravity.LEFT | Gravity.BOTTOM;
-            lp.width = 500;
-            lp.height = 200;
-            lp.x = 80;
-            lp.y = 80;
-            getWindowManager().addView(mGodotEditText,lp);
-
-            mGodotEditText.setView(this);
-
-            mGodotEditText.setVisibility(View.GONE);
-        }
-    }
-
-    public void showKeyboardApp(String p_existing_text, int p_type, int p_max_input_length, int p_cursor_start, int p_cursor_end) {
-        Log.i(TAG,"showKeyboardApp 1 "+p_existing_text+" "+p_type+" "+p_max_input_length+" "+p_cursor_start+" "+p_cursor_start);
-        if (mGodotEditText != null) {
-            mGodotEditText.showKeyboard(p_existing_text, GodotEditText.VirtualKeyboardType.values()[p_type], p_max_input_length, 0, p_existing_text.length());
-        }
-        Log.i(TAG,"showKeyboardApp 2");
-
-        InputMethodManager inputMgr = (InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
-        inputMgr.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0);
-    }
-
-    public void hideKeyboardApp() {
-        if (mGodotEditText != null)
-            Log.i(TAG,"showKeyboardApp 3");
-            mGodotEditText.hideKeyboard();
-        Log.i(TAG,"showKeyboardApp 4");
-    }
-
-    @Override
-    public View getView() {
-        return getWindow().getDecorView();
-    }
-
-    @Override
-    public void initInputDevices() {
-
-    }
-
-    @Override
-    public void startRenderer() {
-
-    }
-
-    @Override
-    public void onActivityPaused() {
-
-    }
-
-    @Override
-    public void onActivityStopped() {
-
-    }
-
-    @Override
-    public void onActivityResumed() {
-
-    }
-
-    @Override
-    public void onActivityStarted() {
-
-    }
-
-    @Override
-    public GodotInputHandler getInputHandler() {
-        return inputHandler;
-    }
+    // Input handling via Blender native layer only (Godot engine code removed).
 
 //    @Override
 //    public void configurePointerIcon(int pointerType, String imagePath, float hotSpotX, float hotSpotY) {

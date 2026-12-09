@@ -51,16 +51,10 @@ static int engine_init_display_reinit(struct android_app*app){
  * Initialize an EGL context for the current display.
  */
 static int engine_init_display(struct android_app *app) {
-    // 重定向 stderr 到文件 无法实现重定向
+    // Do not redirect stderr to a file silently; log the intended log path only.
     char logpath[256]={0};
-    strcat(logpath,strHomePath);
-    strcat(logpath,"error.log");
-    if (freopen(logpath, "w", stderr) == NULL) {
-        LOGI("重定向err到文件失败");
-        fprintf(stderr, "Error opening file\n");
-    }else{
-        LOGI("重定向err到文件成功");
-    }
+    snprintf(logpath, sizeof(logpath), "%serror.log", strHomePath);
+    LOGI("logpath: %s (stderr not redirected)", logpath);
     auto*userData=new appUserData;
     app->userData=userData;\
     initialLib((void*)app);
@@ -72,17 +66,13 @@ static int engine_init_display(struct android_app *app) {
 
 
     char BLENDER_SYSTEM_DATAFILES_Path[256]={0};
-    strcat(BLENDER_SYSTEM_DATAFILES_Path,strConfigPath);
-    strcat(BLENDER_SYSTEM_DATAFILES_Path,"4.0/config/datafiles");
+    snprintf(BLENDER_SYSTEM_DATAFILES_Path, sizeof(BLENDER_SYSTEM_DATAFILES_Path), "%s4.0/config/datafiles", strConfigPath);
     char BLENDER_SYSTEM_SCRIPTS_PATH[256]={0};
-    strcat(BLENDER_SYSTEM_SCRIPTS_PATH,strConfigPath);
-    strcat(BLENDER_SYSTEM_SCRIPTS_PATH,"scripts");
+    snprintf(BLENDER_SYSTEM_SCRIPTS_PATH, sizeof(BLENDER_SYSTEM_SCRIPTS_PATH), "%sscripts", strConfigPath);
     char PYTHON_PATH[256]={0};
-    strcat(PYTHON_PATH,strConfigPath);
-    strcat(PYTHON_PATH,"python");
+    snprintf(PYTHON_PATH, sizeof(PYTHON_PATH), "%spython", strConfigPath);
     char BLENDER_EXTERN_DRACO_LIBRARY_PATH[256]={0};
-    strcat(BLENDER_EXTERN_DRACO_LIBRARY_PATH,strConfigPath);
-    strcat(BLENDER_EXTERN_DRACO_LIBRARY_PATH,"python/lib/python3.11/site-packages/libextern_draco.so");
+    snprintf(BLENDER_EXTERN_DRACO_LIBRARY_PATH, sizeof(BLENDER_EXTERN_DRACO_LIBRARY_PATH), "%spython/lib/python3.11/site-packages/libextern_draco.so", strConfigPath);
 //    BLI_setenv("BLENDER_USER_DATAFILES",(strConfigPath+std::string("4.0/config/datafiles")).c_str());
     BLI_setenv("BLENDER_SYSTEM_DATAFILES",BLENDER_SYSTEM_DATAFILES_Path);
     BLI_setenv("BLENDER_SYSTEM_SCRIPTS",BLENDER_SYSTEM_SCRIPTS_PATH);
@@ -90,8 +80,7 @@ static int engine_init_display(struct android_app *app) {
     BLI_setenv("PYTHONHOME",PYTHON_PATH);
     BLI_setenv("BLENDER_EXTERN_DRACO_LIBRARY_PATH",BLENDER_EXTERN_DRACO_LIBRARY_PATH);
     char blenderpath[256]={0};
-    strcat(blenderpath,strHomePath);
-    strcat(blenderpath,"blender");
+    snprintf(blenderpath, sizeof(blenderpath), "%sblender", strHomePath);
     const char *argv1 = blenderpath;
     const char *argv[2] = {argv1,"-d"};
     userData->pContext=mainBlenderInitial(2, (const char **) (argv));
